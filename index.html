@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Dynamic Quiz Challenge</title>
+
+  <!-- Tailwind CDN (utilities you place directly on elements still work) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+
+    /* --- DARK MODE (Default) --- */
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #1a202c; /* gray-900 */
+      color: #d1d5db;            /* gray-300 */
+    }
+
+    /* Card */
+    .section-card {
+      background: #1f2937;       /* gray-800 */
+      padding: 1.5rem;           /* p-6 */
+      border-radius: 0.75rem;    /* rounded-xl */
+      box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.25); /* shadow-2xl */
+    }
+    @media (min-width: 768px) {
+      .section-card { padding: 2.5rem; } /* md:p-10 */
+    }
+
+    /* Timer circle animation */
+    #timerCircle { transition: stroke-dashoffset 1s linear; }
+
+    /* Option buttons (dark theme) */
+    .option-btn {
+      padding: 1rem;
+      background: #374151;       /* gray-700 */
+      border: 1px solid #4b5563; /* gray-600 */
+      color: #e5e7eb;            /* gray-200 */
+      border-radius: 0.5rem;     /* rounded-lg */
+      box-shadow: 0 4px 6px rgba(0,0,0,.1); /* shadow-md */
+      transition: background-color .15s ease-in-out, box-shadow .15s ease-in-out;
+      text-align: left;
+      width: 100%;
+    }
+    .option-btn:hover { background: #1e1b4b; }  /* indigo-900-ish */
+    .option-btn.selected {
+      outline: 4px solid #6366f1; /* indigo-500 */
+      border-color: #6366f1;
+      background: #4338ca;        /* indigo-700 */
+      color: #fff;
+    }
+    .option-btn.correct {
+      background: #065f46;  /* green-800 */
+      border-color: #16a34a;/* green-600 */
+      outline: 4px solid #22c55e; /* green-500 */
+      color: #fff;
+    }
+    .option-btn.incorrect {
+      background: #7f1d1d;  /* red-800 */
+      border-color: #dc2626;/* red-600 */
+      outline: 4px solid #ef4444; /* red-500 */
+      color: #fff;
+    }
+
+    /* --- LIGHT MODE Overrides --- */
+    body.light-mode {
+      background-color: #f7f7f9;
+      color: #1f2937;
+    }
+    body.light-mode .section-card {
+      background: #fff;
+      box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -2px rgb(0 0 0 / 0.05);
+    }
+    body.light-mode .text-title { color: #1f2937; } /* helper for title */
+
+    /* selects in light mode */
+    body.light-mode select {
+      border-color: #d1d5db;
+      background: #fff;
+      color: #1f2937;
+    }
+
+    body.light-mode .option-btn {
+      background: #fff;
+      border-color: #e5e7eb;
+      color: #1f2937;
+    }
+    body.light-mode .option-btn:hover { background: #eef2ff; } /* indigo-50 */
+    body.light-mode .option-btn.selected {
+      outline: 4px solid #93c5fd; /* indigo-300/400 */
+      border-color: #6366f1;
+      background: #e0e7ff;        /* indigo-100 */
+      color: #1f2937;
+    }
+    body.light-mode .option-btn.correct {
+      background: #bbf7d0;
+      border-color: #16a34a;
+      outline: 4px solid #86efac;
+      color: #1f2937;
+    }
+    body.light-mode .option-btn.incorrect {
+      background: #fecaca;
+      border-color: #dc2626;
+      outline: 4px solid #fca5a5;
+      color: #1f2937;
+    }
+  </style>
+</head>
+
+<body class="min-h-screen flex items-center justify-center p-4">
+  <div id="app" class="w-full max-w-2xl">
+    <div class="flex justify-between items-center mb-4">
+      <h1 class="text-4xl font-bold text-center text-gray-100 text-title flex-grow">
+        The Knowledge Challenge 
+      </h1>
+      <h2>Aryan Singh</h2>
+
+      <!-- Theme Toggle Button (removed invalid class 'light-mode:hover:...') -->
+      <button id="themeToggleBtn"
+              class="p-2 rounded-full transition duration-150 hover:bg-gray-700"
+              onclick="toggleTheme()"
+              aria-label="Toggle theme">
+        <svg id="themeIcon" xmlns="http://www.w3.org/2000/svg"
+             class="h-6 w-6 text-yellow-300" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 2a1 1 0 011 1v1a1 1 0 01-2 0V3a1 1 0 011-1zm6.924 3.076a1 1 0 01.707 1.707l-.707.707a1 1 0 01-1.414-1.414l.707-.707a1 1 0 01.707-.293zM21 11a1 1 0 011 1h-1a1 1 0 01-1-1zm-1 2a1 1 0 011-1h1a1 1 0 01-1 1zm-3.076-6.924a1 1 0 011.414 0l.707.707a1 1 0 01-1.414 1.414l-.707-.707a1 1 0 010-1.414zm-14.848 14.848a1 1 0 011.414 0l.707.707a1 1 0 01-1.414 1.414l-.707-.707a1 1 0 010-1.414zM3 12a1 1 0 011-1H3a1 1 0 010 2zm1 0a1 1 0 01-1 1H3a1 1 0 010-2zm14.848 1.152a1 1 0 011.414 0l.707.707a1 1 0 01-1.414 1.414l-.707-.707a1 1 0 010-1.414zM12 18a6 6 0 110-12 6 6 0 010 12z"/>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Selection Screen -->
+    <div id="selectionScreen" class="section-card">
+      <h2 class="text-2xl font-semibold mb-6 text-indigo-400">Customize Your Quiz</h2>
+      <p class="text-gray-400 mb-6">Select a category and difficulty level to start your dynamic challenge.</p>
+
+      <div class="mb-6">
+        <label for="categorySelect" class="block text-sm font-medium text-gray-300 mb-2">Category</label>
+        <select id="categorySelect"
+                class="w-full p-3 border border-gray-600 bg-gray-700 text-gray-200 rounded-lg focus:ring-indigo-500 focus:border-indigo-500 shadow-inner">
+          <option value="All">All Categories</option>
+          <option value="Tech">Technology</option>
+          <option value="History">History</option>
+          <option value="Science">Science</option>
+        </select>
+      </div>
+
+      <div class="mb-8">
+        <label for="difficultySelect" class="block text-sm font-medium text-gray-300 mb-2">Difficulty</label>
+        <select id="difficultySelect"
+                class="w-full p-3 border border-gray-600 bg-gray-700 text-gray-200 rounded-lg focus:ring-indigo-500 focus:border-indigo-500 shadow-inner">
+          <option value="easy">Easy</option>
+          <option value="medium">Medium</option>
+          <option value="hard">Hard</option>
+          <option value="all">Mixed (All)</option>
+        </select>
+      </div>
+
+      <button id="startQuizBtn"
+              class="w-full bg-indigo-600 text-white p-3 rounded-xl font-bold text-lg hover:bg-indigo-500 transition duration-200 shadow-md shadow-indigo-700"
+              onclick="startQuiz()">
+        Start Quiz
+      </button>
+    </div>
+
+    <!-- Quiz Screen -->
+    <div id="quizScreen" class="section-card hidden">
+      <div class="flex flex-col sm:flex-row justify-between items-center mb-6">
+        <div class="text-sm font-semibold text-gray-400 mb-4 sm:mb-0">
+          Question <span id="currentQuestionNumber">1</span> of <span id="totalQuestions">5</span>
+        </div>
+
+        <!-- Circular Timer -->
+        <div class="relative w-16 h-16 mb-4 sm:mb-0">
+          <svg class="w-full h-full transform -rotate-90" viewBox="0 0 100 100">
+            <!-- Track -->
+            <circle stroke="#374151" stroke-width="6" cx="50" cy="50" r="45" fill="transparent"></circle>
+            <!-- Progress -->
+            <circle id="timerCircle" stroke="#22c55e" stroke-width="6" stroke-linecap="round"
+                    cx="50" cy="50" r="45" fill="transparent"
+                    stroke-dasharray="283" stroke-dashoffset="283"></circle>
+          </svg>
+          <div id="timerDisplay" class="absolute inset-0 flex items-center justify-center text-lg font-bold">15s</div>
+        </div>
+
+        <div class="w-0 sm:w-1/4"></div>
+      </div>
+
+      <div class="text-xl font-semibold mb-6 text-gray-100" id="questionText"></div>
+      <div id="optionsContainer" class="space-y-4 mb-8"></div>
+
+      <div class="flex justify-between">
+        <button id="prevBtn"
+                class="px-6 py-2 bg-gray-600 text-gray-100 rounded-lg font-semibold hover:bg-gray-500 transition duration-150"
+                onclick="prevQuestion()" disabled>
+          Previous
+        </button>
+        <button id="nextBtn"
+                class="px-6 py-2 bg-indigo-600 text-white rounded-lg font-semibold hover:bg-indigo-500 transition duration-150"
+                onclick="nextQuestion()">
+          Next
+        </button>
+      </div>
+    </div>
+
+    <!-- Result Screen -->
+    <div id="resultScreen" class="section-card hidden">
+      <h2 class="text-3xl font-bold mb-6 text-green-500 text-center">Quiz Completed!</h2>
+
+      <div id="resultSummary" class="text-center mb-8 space-y-2 text-gray-200">
+        <p class="text-xl">Your Score: <span id="finalScore" class="font-extrabold text-indigo-400">0</span> / <span id="maxScore">0</span></p>
+        <p class="text-lg text-gray-300">Correct Answers: <span id="correctCount" class="font-bold text-green-500">0</span></p>
+        <p class="text-lg text-gray-300">Incorrect Answers: <span id="incorrectCount" class="font-bold text-red-500">0</span></p>
+        <p class="text-lg text-gray-300">Total Time: <span id="totalTimeSpent" class="font-bold">0s</span></p>
+      </div>
+
+      <div class="mb-8">
+        <h3 class="text-xl font-semibold mb-4 text-gray-100 border-b border-gray-700 pb-2">Performance Breakdown</h3>
+        <canvas id="scoreChart"></canvas>
+      </div>
+
+      <div class="mb-8">
+        <h3 class="text-xl font-semibold mb-4 text-gray-100 border-b border-gray-700 pb-2">Time Spent Per Question (Seconds)</h3>
+        <canvas id="timeChart"></canvas>
+      </div>
+
+      <button class="w-full bg-indigo-600 text-white p-3 rounded-xl font-bold text-lg hover:bg-indigo-500 transition duration-200"
+              onclick="resetQuiz()">
+        Start New Quiz
+      </button>
+    </div>
+  </div>
+
+  <script>
+    // --- QUIZ DATA ---
+    const allQuestions = [
+      { category: 'Tech',    difficulty: 'easy',   question: 'What does HTML stand for?', options: ['Hyper Text Markup Language', 'High Tech Modern Language', 'Home Tool Management Link', 'Hyperlink and Text Markup'], correctAnswer: 'Hyper Text Markup Language' },
+      { category: 'History', difficulty: 'easy',   question: 'Which year did World War II end?', options: ['1942', '1945', '1950', '1939'], correctAnswer: '1945' },
+      { category: 'Science', difficulty: 'medium', question: 'What is the chemical symbol for water?', options: ['O2', 'H2O', 'CO2', 'NaCl'], correctAnswer: 'H2O' },
+      { category: 'Tech',    difficulty: 'medium', question: 'What is the primary function of CSS?', options: ['Define server logic', 'Handle database queries', 'Style the web page', 'Manage user authentication'], correctAnswer: 'Style the web page' },
+      { category: 'History', difficulty: 'hard',   question: 'Who was the first Roman Emperor?', options: ['Julius Caesar', 'Nero', 'Augustus', 'Constantine'], correctAnswer: 'Augustus' },
+      { category: 'Science', difficulty: 'hard',   question: 'What type of bonding occurs in a sodium chloride (NaCl) molecule?', options: ['Covalent', 'Metallic', 'Ionic', 'Hydrogen'], correctAnswer: 'Ionic' },
+      { category: 'Tech',    difficulty: 'easy',   question: 'Which company created the JavaScript programming language?', options: ['Google', 'Microsoft', 'Netscape', 'IBM'], correctAnswer: 'Netscape' },
+      { category: 'Science', difficulty: 'medium', question: 'What is the center of an atom called?', options: ['Electron', 'Nucleus', 'Proton', 'Neutron'], correctAnswer: 'Nucleus' },
+    ];
+
+    // --- GLOBAL STATE ---
+    const TIME_PER_QUESTION = 15; // Seconds
+    const CIRCLE_CIRCUMFERENCE = 2 * Math.PI * 45; // r = 45 (≈ 283)
+    let filteredQuestions = [];
+    let currentQuestionIndex = 0;
+    let quizTimer = null;
+    let remainingTime = TIME_PER_QUESTION;
+    let startTime = 0;
+
+    let userData = []; // { selectedAnswer, timeTaken }
+
+    // DOM
+    const body = document.body;
+    const selectionScreen = document.getElementById('selectionScreen');
+    const quizScreen       = document.getElementById('quizScreen');
+    const resultScreen     = document.getElementById('resultScreen');
+    const optionsContainer = document.getElementById('optionsContainer');
+    const questionText     = document.getElementById('questionText');
+    const timerDisplay     = document.getElementById('timerDisplay');
+    const timerCircle      = document.getElementById('timerCircle');
+    const nextBtn          = document.getElementById('nextBtn');
+    const prevBtn          = document.getElementById('prevBtn');
+    const themeIcon        = document.getElementById('themeIcon');
+    const h1               = document.querySelector('h1');
+    const selects          = document.querySelectorAll('select');
+
+    // --- SCREENS ---
+    function showScreen(screen) {
+      selectionScreen.classList.add('hidden');
+      quizScreen.classList.add('hidden');
+      resultScreen.classList.add('hidden');
+      screen.classList.remove('hidden');
+    }
+
+    function filterQuestions() {
+      const category   = document.getElementById('categorySelect').value;
+      const difficulty = document.getElementById('difficultySelect').value;
+
+      filteredQuestions = allQuestions.filter(q => {
+        const catOk  = (category === 'All') || (q.category === category);
+        const difOk  = (difficulty === 'all') || (q.difficulty === difficulty);
+        return catOk && difOk;
+      });
+
+      if (filteredQuestions.length === 0) filteredQuestions = allQuestions.slice(0, 5);
+      if (filteredQuestions.length < 5)   filteredQuestions = allQuestions.slice(0, 5);
+      if (filteredQuestions.length > 5)   filteredQuestions = filteredQuestions.sort(() => Math.random() - 0.5).slice(0, 5);
+    }
+
+    // --- THEME ---
+    function updateTheme(isLightMode) {
+      if (isLightMode) {
+        body.classList.add('light-mode');
+        localStorage.setItem('theme', 'light');
+        themeIcon.classList.remove('text-yellow-300');
+        themeIcon.classList.add('text-gray-700');
+        h1.classList.remove('text-gray-100');
+        h1.classList.add('text-gray-800');
+      } else {
+        body.classList.remove('light-mode');
+        localStorage.setItem('theme', 'dark');
+        themeIcon.classList.remove('text-gray-700');
+        themeIcon.classList.add('text-yellow-300');
+        h1.classList.remove('text-gray-800');
+        h1.classList.add('text-gray-100');
+      }
+
+      // ensure selects’ text color flips
+      const color = isLightMode ? '#1f2937' : '#e5e7eb';
+      selects.forEach(s => s.style.color = color);
+
+      // re-render charts to pick theme colors
+      if (!resultScreen.classList.contains('hidden')) {
+        renderResults(calculateResults());
+      }
+    }
+    function toggleTheme() { updateTheme(!body.classList.contains('light-mode')); }
+    function initializeTheme() {
+      const saved = localStorage.getItem('theme') || 'dark';
+      updateTheme(saved === 'light');
+    }
+
+    // --- TIMER ---
+    function stopTimer() { if (quizTimer) { clearInterval(quizTimer); quizTimer = null; } }
+
+    function startTimer() {
+      stopTimer();
+      remainingTime = TIME_PER_QUESTION;
+      startTime = Date.now();
+      updateTimerDisplay(remainingTime);
+
+      quizTimer = setInterval(() => {
+        remainingTime -= 1;
+        updateTimerDisplay(remainingTime);
+        if (remainingTime <= 0) {
+          stopTimer();
+          handleTimeOut();
+        }
+      }, 1000);
+    }
+
+    function updateTimerDisplay(t) {
+      timerDisplay.textContent = `${t}s`;
+
+      const percentRemaining = t / TIME_PER_QUESTION;
+      const offset = CIRCLE_CIRCUMFERENCE * (1 - percentRemaining);
+      timerCircle.style.strokeDashoffset = String(offset);
+
+      // Set stroke/text colors via real attributes/styles (not Tailwind-only classes)
+      let strokeColor = '#22c55e';  // green-500
+      let textColor   = '#22c55e';
+      if (t <= 5)   { strokeColor = '#ef4444'; textColor = '#ef4444'; }   // red-500
+      else if (t <= 10) { strokeColor = '#f59e0b'; textColor = '#f59e0b'; } // amber-500
+
+      timerCircle.setAttribute('stroke', strokeColor);
+      timerDisplay.style.color = textColor;
+    }
+
+    function handleTimeOut() {
+      saveAnswer(null, TIME_PER_QUESTION);
+      if (currentQuestionIndex < filteredQuestions.length - 1) {
+        currentQuestionIndex++;
+        renderQuestion();
+      } else {
+        submitQuiz();
+      }
+    }
+
+    // --- QUIZ FLOW ---
+    function startQuiz() {
+      filterQuestions();
+      currentQuestionIndex = 0;
+      userData = Array.from({ length: filteredQuestions.length }, () => ({ selectedAnswer: null, timeTaken: 0 }));
+      document.getElementById('totalQuestions').textContent = filteredQuestions.length;
+      showScreen(quizScreen);
+      renderQuestion();
+    }
+
+    function renderQuestion() {
+      stopTimer();
+      startTimer();
+
+      const q = filteredQuestions[currentQuestionIndex];
+      document.getElementById('currentQuestionNumber').textContent = currentQuestionIndex + 1;
+      prevBtn.disabled = currentQuestionIndex === 0;
+
+      if (currentQuestionIndex === filteredQuestions.length - 1) {
+        nextBtn.textContent = 'Submit Quiz';
+        nextBtn.onclick = submitQuiz;
+      } else {
+        nextBtn.textContent = 'Next';
+        nextBtn.onclick = nextQuestion;
+      }
+
+      questionText.textContent = q.question;
+
+      optionsContainer.innerHTML = '';
+      q.options.forEach((opt, idx) => {
+        const btn = document.createElement('button');
+        btn.className = 'option-btn';
+        btn.textContent = opt;
+        btn.setAttribute('data-index', idx);
+        btn.onclick = (e) => handleAnswerClick(opt, e.currentTarget);
+        optionsContainer.appendChild(btn);
+      });
+
+      // keep selection if already chosen
+      const saved = userData[currentQuestionIndex].selectedAnswer;
+      if (saved !== null) {
+        optionsContainer.querySelectorAll('.option-btn').forEach(b => {
+          if (b.textContent === saved) b.classList.add('selected');
+        });
+      }
+    }
+
+    function handleAnswerClick(selectedAnswer, el) {
+      stopTimer();
+      const elapsed = Math.min(TIME_PER_QUESTION, (Date.now() - startTime) / 1000);
+      saveAnswer(selectedAnswer, elapsed);
+
+      optionsContainer.querySelectorAll('.option-btn').forEach(b => b.classList.remove('selected'));
+      el.classList.add('selected');
+    }
+
+    function saveAnswer(selectedAnswer, timeTaken) {
+      userData[currentQuestionIndex].selectedAnswer = selectedAnswer;
+      userData[currentQuestionIndex].timeTaken = timeTaken;
+    }
+
+    function nextQuestion() {
+      if (userData[currentQuestionIndex].selectedAnswer === null) {
+        stopTimer();
+        saveAnswer(null, Math.max(0, TIME_PER_QUESTION - remainingTime));
+      }
+      if (currentQuestionIndex < filteredQuestions.length - 1) {
+        currentQuestionIndex++;
+        renderQuestion();
+      }
+    }
+
+    function prevQuestion() {
+      if (currentQuestionIndex > 0) {
+        stopTimer();
+        currentQuestionIndex--;
+        renderQuestion();
+      }
+    }
+
+    // --- RESULTS ---
+    function submitQuiz() {
+      stopTimer();
+      const res = calculateResults();
+      renderResults(res);
+      showScreen(resultScreen);
+    }
+
+    function calculateResults() {
+      let correct = 0, incorrect = 0, totalTime = 0;
+      const timePerQuestion = [];
+      const performanceData = [];
+
+      filteredQuestions.forEach((q, i) => {
+        const u = userData[i] || { selectedAnswer: null, timeTaken: TIME_PER_QUESTION };
+        const tt = typeof u.timeTaken === 'number' ? u.timeTaken : TIME_PER_QUESTION;
+        totalTime += tt;
+        timePerQuestion.push(Number(tt.toFixed(1)));
+        if (u.selectedAnswer === q.correctAnswer) { correct++; performanceData.push(1); }
+        else { incorrect++; performanceData.push(0); }
+      });
+
+      return {
+        correctCount: correct,
+        incorrectCount: incorrect,
+        totalQuestions: filteredQuestions.length,
+        totalTime: totalTime.toFixed(1),
+        timePerQuestion,
+        performanceData
+      };
+    }
+
+    function renderResults(results) {
+      document.getElementById('finalScore').textContent = results.correctCount;
+      document.getElementById('maxScore').textContent   = results.totalQuestions;
+      document.getElementById('correctCount').textContent   = results.correctCount;
+      document.getElementById('incorrectCount').textContent = results.incorrectCount;
+      document.getElementById('totalTimeSpent').textContent  = `${results.totalTime}s`;
+
+      const isLight = body.classList.contains('light-mode');
+      const textColor = isLight ? '#4b5563' : '#d1d5db';
+      const gridColor = isLight ? '#e5e7eb' : '#374151';
+
+      const chartOptions = {
+        responsive: true,
+        maintainAspectRatio: true,
+        plugins: {
+          legend: { position: 'top', labels: { color: textColor } },
+          title: { display: false }
+        },
+        scales: {
+          y: { beginAtZero: true, title: { display: true, text: 'Seconds', color: textColor },
+               ticks: { color: textColor }, grid: { color: gridColor } },
+          x: { ticks: { color: textColor }, grid: { color: gridColor } }
+        }
+      };
+
+      renderCharts(results, chartOptions);
+    }
+
+    function renderCharts(results, chartOptions) {
+      // Doughnut: correct vs incorrect
+      const scoreCtx = document.getElementById('scoreChart').getContext('2d');
+      if (window.scoreChartInstance) window.scoreChartInstance.destroy();
+      window.scoreChartInstance = new Chart(scoreCtx, {
+        type: 'doughnut',
+        data: {
+          labels: ['Correct', 'Incorrect'],
+          datasets: [{ data: [results.correctCount, results.incorrectCount],
+                       backgroundColor: ['#10b981', '#ef4444'], hoverOffset: 8 }]
+        },
+        options: { responsive: true, plugins: { legend: chartOptions.plugins.legend, title: chartOptions.plugins.title } }
+      });
+
+      // Bar: time per question
+      const timeCtx = document.getElementById('timeChart').getContext('2d');
+      if (window.timeChartInstance) window.timeChartInstance.destroy();
+      window.timeChartInstance = new Chart(timeCtx, {
+        type: 'bar',
+        data: {
+          labels: Array.from({ length: results.totalQuestions }, (_, i) => `Q${i + 1}`),
+          datasets: [{
+            label: 'Time Spent (s)',
+            data: results.timePerQuestion,
+            backgroundColor: results.performanceData.map(v => v ? '#34d399' : '#f87171'),
+            borderColor:   results.performanceData.map(v => v ? '#059669' : '#b91c1c'),
+            borderWidth: 1
+          }]
+        },
+        options: chartOptions
+      });
+    }
+
+    function resetQuiz() {
+      showScreen(selectionScreen);
+      currentQuestionIndex = 0;
+      userData = [];
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      initializeTheme();
+      resetQuiz();
+    });
+  </script>
+</body>
+</html>
